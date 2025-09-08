@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการสต็อกอะไหล่เครื่องจักร 2025</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons for modern icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+      // This will be called later to initialize icons
+      function initializeIcons() {
+          lucide.createIcons();
+      }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', 'Inter', sans-serif;
+            background-color: #f0f2f5;
+        }
+        /* Custom styles for transitions and animations */
+        .modal {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .modal-content {
+            transition: transform 0.3s ease;
+        }
+        .sidebar-item:hover, .sidebar-item.active {
+            background-color: #e0e7ff;
+            color: #3730a3;
+            border-radius: 8px;
+        }
+        .sidebar-item.active {
+            font-weight: 600;
+        }
+        /* Hide scrollbar but allow scrolling */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Custom tooltip */
+        [data-tooltip]:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            background-color: #1f2937;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 10;
+        }
+        .staged-item-preview {
+            width: 3rem;
+            height: 3rem;
+            object-fit: cover;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-white shadow-md flex-shrink-0 flex flex-col p-4 transition-all duration-300">
+        <div class="flex items-center gap-3 mb-8">
+             <div class="p-2 bg-indigo-600 rounded-lg">
+                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-boxes"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            </div>
+            <h1 class="text-xl font-bold text-gray-800">Stock System</h1>
+        </div>
+        <nav class="flex-grow">
+            <ul class="space-y-2">
+                <li><a href="#" class="sidebar-item flex items-center gap-3 p-3 transition-colors duration-200 active" data-page="dashboard"><i data-lucide="layout-dashboard"></i> แดชบอร์ด</a></li>
+                <li><a href="#" class="sidebar-item flex items-center gap-3 p-3 transition-colors duration-200" data-page="transactions"><i data-lucide="arrow-right-left"></i> ประวัติรับเข้า/เบิกออก</a></li>
+                <li><a href="#" class="sidebar-item flex items-center gap-3 p-3 transition-colors duration-200" data-page="inventory"><i data-lucide="package-search"></i> ยอดคงเหลือ</a></li>
+                <li><a href="#" class="sidebar-item flex items-center gap-3 p-3 transition-colors duration-200" data-page="tools"><i data-lucide="wrench"></i> เครื่องมือ</a></li>
+                <li><a href="#" class="sidebar-item flex items-center gap-3 p-3 transition-colors duration-200" data-page="borrowed"><i data-lucide="hand-coins"></i> รายการยืมใช้</a></li>
+                <li id="admin-menu-items" class="hidden"><a href="#" class="sidebar-item flex items-center gap-3 p-3 transition-colors duration-200" data-page="items-master"><i data-lucide="archive"></i> จัดการรายการหลัก</a></li>
+            </ul>
+        </nav>
+        <div class="border-t pt-4">
+             <div id="admin-info-panel" class="hidden p-3 bg-green-50 border border-green-200 rounded-lg text-center">
+                 <p class="text-sm font-semibold text-green-800">Admin Access</p>
+                 <p class="text-xs text-green-600">You have full control.</p>
+             </div>
+             <div id="user-info-panel" class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-center">
+                 <p class="text-sm font-semibold text-blue-800">User Access</p>
+                 <p class="text-xs text-blue-600">Read-only & transactions.</p>
+             </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-sm p-4 flex justify-between items-center border-b shrink-0">
+            <h2 id="page-title" class="text-2xl font-bold text-gray-800">แดชบอร์ด</h2>
+            <!-- Real-time Clock -->
+            <div id="real-time-clock" class="hidden lg:block text-sm text-gray-500 font-medium bg-gray-100 px-3 py-1 rounded-lg"></div>
+            <div class="flex items-center gap-3">
+                <button id="borrow-tool-btn" class="flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition-all duration-300">
+                    <i data-lucide="hand-coins"></i>
+                    ยืมเครื่องมือ
+                </button>
+                <button id="add-transaction-btn" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition-all duration-300">
+                    <i data-lucide="plus-circle"></i>
+                    เพิ่มรายการ
+                </button>
+            </div>
+        </header>
+
+        <!-- Content Area -->
+        <div class="flex-1 overflow-y-auto p-6 no-scrollbar">
+            <!-- Loader -->
+            <div id="loader" class="flex justify-center items-center h-full">
+                <div class="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-indigo-500"></div>
+            </div>
+
+            <!-- Page: Dashboard -->
+            <div id="page-dashboard" class="page-content hidden">
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                    <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4">
+                        <div class="p-3 bg-blue-100 rounded-full"><i data-lucide="package" class="text-blue-500"></i></div>
+                        <div>
+                            <p class="text-sm text-gray-500">อะไหล่ทั้งหมด</p>
+                            <p id="stat-total-items" class="text-2xl font-bold text-gray-800">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4">
+                        <div class="p-3 bg-green-100 rounded-full"><i data-lucide="arrow-right-left" class="text-green-500"></i></div>
+                        <div>
+                            <p class="text-sm text-gray-500">ธุรกรรมวันนี้</p>
+                            <p id="stat-today-transactions" class="text-2xl font-bold text-gray-800">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4">
+                        <div class="p-3 bg-amber-100 rounded-full"><i data-lucide="hand-coins" class="text-amber-500"></i></div>
+                        <div>
+                            <p class="text-sm text-gray-500">ยืมค้างอยู่</p>
+                            <p id="stat-borrowed-items" class="text-2xl font-bold text-gray-800">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4">
+                        <div class="p-3 bg-red-100 rounded-full"><i data-lucide="alert-triangle" class="text-red-500"></i></div>
+                        <div>
+                            <p class="text-sm text-gray-500">ต้องสั่งซื้อด่วน</p>
+                            <p id="stat-low-stock-items" class="text-2xl font-bold text-gray-800">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="flex flex-col md:flex-row gap-6 mb-6">
+                    <div class="w-full md:w-1/2 bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="font-bold text-lg mb-4">การเคลื่อนไหวรายวัน (30 วัน)</h3>
+                        <canvas id="daily-transactions-chart"></canvas>
+                    </div>
+                    <div class="w-full md:w-1/2 bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="font-bold text-lg mb-4">ประเภทธุรกรรม</h3>
+                        <canvas id="transaction-type-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Low Stock Items -->
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h3 class="font-bold text-lg mb-4 text-red-600">รายการที่ต้องสั่งซื้อด่วน</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="p-3">รหัสสินค้า</th>
+                                    <th class="p-3">ชื่อสินค้า</th>
+                                    <th class="p-3 text-center">คงเหลือ</th>
+                                    <th class="p-3 text-center">ขั้นต่ำ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="low-stock-table">
+                                <!-- Data will be populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page: Transactions -->
+            <div id="page-transactions" class="page-content hidden">
+                 <div class="bg-white p-6 rounded-xl shadow-md mb-6">
+                     <div class="flex flex-col md:flex-row justify-between items-center mb-4 gap-4">
+                         <h3 class="font-bold text-lg whitespace-nowrap">ประวัติการเคลื่อนไหว</h3>
+                         <div class="flex items-center gap-2 flex-wrap w-full justify-end">
+                             <input type="text" id="search-transactions" placeholder="ค้นหา..." class="border-gray-300 rounded-md shadow-sm text-sm p-2">
+                             <input type="date" id="start-date-filter" class="border-gray-300 rounded-md shadow-sm text-sm p-2">
+                             <span class="mx-1">ถึง</span>
+                             <input type="date" id="end-date-filter" class="border-gray-300 rounded-md shadow-sm text-sm p-2">
+                             <button id="export-csv-btn" class="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-3 rounded-lg shadow-md text-sm">
+                                 <i data-lucide="sheet"></i>
+                                 <span>Export</span>
+                             </button>
+                         </div>
+                     </div>
+                     <div class="overflow-x-auto">
+                         <table class="w-full text-left">
+                             <thead class="bg-gray-50">
+                                 <tr>
+                                     <th class="p-3">วันที่</th>
+                                     <th class="p-3">รหัสสินค้า</th>
+                                     <th class="p-3">ชื่อสินค้า</th>
+                                     <th class="p-3 text-center">จำนวน</th>
+                                     <th class="p-3">ประเภท</th>
+                                     <th class="p-3">เครื่องจักร</th>
+                                     <th class="p-3">ผู้บันทึก</th>
+                                     <th class="p-3">รูปภาพ</th>
+                                 </tr>
+                             </thead>
+                             <tbody id="transactions-table"></tbody>
+                         </table>
+                     </div>
+                 </div>
+                 <!-- Withdrawals by Machine Section -->
+                 <div class="bg-white p-6 rounded-xl shadow-md">
+                     <h3 class="font-bold text-lg mb-4">ยอดเบิกสะสมตามเครื่องจักร</h3>
+                     <div id="withdrawals-by-machine-accordion" class="space-y-2">
+                         <!-- Accordion items will be generated here by JS -->
+                     </div>
+                 </div>
+            </div>
+           
+            <!-- Page: Inventory -->
+            <div id="page-inventory" class="page-content hidden">
+                <div class="bg-white p-6 rounded-xl shadow-md mb-6">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-4 gap-4">
+                        <h3 class="font-bold text-lg whitespace-nowrap">ยอดคงเหลืออะไหล่ (คลังกลาง)</h3>
+                         <div class="flex items-center gap-2 flex-wrap w-full justify-end">
+                             <input type="text" id="search-inventory" placeholder="ค้นหาตามรหัส/ชื่อ..." class="border-gray-300 rounded-md shadow-sm text-sm p-2">
+                             <input type="date" id="start-date-filter-inv" class="border-gray-300 rounded-md shadow-sm text-sm p-2" title="กรองรายการจากวันที่มีการเคลื่อนไหว (เริ่มต้น)">
+                             <span class="mx-1">ถึง</span>
+                             <input type="date" id="end-date-filter-inv" class="border-gray-300 rounded-md shadow-sm text-sm p-2" title="กรองรายการจากวันที่มีการเคลื่อนไหว (สิ้นสุด)">
+                             <button id="export-csv-inv-btn" class="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-3 rounded-lg shadow-md text-sm">
+                                 <i data-lucide="sheet"></i>
+                                 <span>Export</span>
+                             </button>
+                         </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="p-3">รหัสสินค้า</th>
+                                    <th class="p-3">ชื่อสินค้า</th>
+                                    <th class="p-3">หน่วย</th>
+                                    <th class="p-3 text-center">คงเหลือ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- Receipts by Machine Section -->
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h3 class="font-bold text-lg mb-4">ยอดสะสมรับเข้าตามเครื่องจักร</h3>
+                    <div id="receipts-by-machine-accordion" class="space-y-2">
+                        <!-- Accordion items will be generated here by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page: Tools -->
+            <div id="page-tools" class="page-content hidden">
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h3 class="font-bold text-lg mb-4">รายการเครื่องมือทั้งหมด</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="p-3">รหัส</th>
+                                    <th class="p-3">ชื่อเครื่องมือ</th>
+                                    <th class="p-3">หน่วย</th>
+                                    <th class="p-3 text-center">คงเหลือ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tools-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page: Borrowed -->
+            <div id="page-borrowed" class="page-content hidden">
+                 <div class="bg-white p-6 rounded-xl shadow-md">
+                     <h3 class="font-bold text-lg mb-4">ประวัติการยืม-คืน</h3>
+                     <div class="overflow-x-auto">
+                         <table class="w-full text-left">
+                             <thead class="bg-gray-50">
+                                 <tr>
+                                     <th class="p-3">วันที่ยืม</th>
+                                     <th class="p-3">รหัสสินค้า</th>
+                                     <th class="p-3">ชื่อสินค้า (เครื่องมือ)</th>
+                                     <th class="p-3">เครื่องจักร</th>
+                                     <th class="p-3">ผู้ยืม</th>
+                                     <th class="p-3 text-center">สถานะ</th>
+                                     <th class="p-3 text-center">ดำเนินการ</th>
+                                 </tr>
+                             </thead>
+                             <tbody id="borrowed-table"></tbody>
+                         </table>
+                     </div>
+                 </div>
+            </div>
+
+            <!-- Page: Items Master (Admin Only) -->
+            <div id="page-items-master" class="page-content hidden">
+                 <div class="bg-white p-6 rounded-xl shadow-md">
+                     <div class="flex justify-between items-center mb-4">
+                         <h3 class="font-bold text-lg">จัดการข้อมูลสินค้าหลัก</h3>
+                         <button id="add-item-btn" class="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition-all duration-300">
+                             <i data-lucide="plus"></i>
+                             เพิ่มสินค้าใหม่
+                         </button>
+                     </div>
+                     <div class="overflow-x-auto">
+                         <table class="w-full text-left">
+                             <thead class="bg-gray-50">
+                                 <tr>
+                                     <th class="p-3">รหัสสินค้า</th>
+                                     <th class="p-3">ชื่อสินค้า</th>
+                                     <th class="p-3">หน่วย</th>
+                                     <th class="p-3">ประเภท</th>
+                                     <th class="p-3 text-center">สต็อกขั้นต่ำ</th>
+                                     <th class="p-3 text-center">สถานะ</th>
+                                     <th class="p-3 text-center">ดำเนินการ</th>
+                                 </tr>
+                             </thead>
+                             <tbody id="items-master-table"></tbody>
+                         </table>
+                     </div>
+                 </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <!-- Transaction Modal -->
+    <div id="transaction-modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+        <div class="modal-content bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 transform scale-95 flex flex-col">
+            <h2 id="transaction-modal-title" class="text-xl font-bold mb-6">เพิ่มรายการธุรกรรม</h2>
+            <div class="flex-grow overflow-y-auto pr-2 no-scrollbar">
+                <form id="transaction-form">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Column 1 -->
+                        <div class="space-y-4">
+                            <div id="transaction-type-selector">
+                                <label class="block text-sm font-medium text-gray-700">ประเภท</label>
+                                <div class="mt-2 flex gap-6">
+                                    <label class="flex items-center">
+                                        <input type="radio" name="transactionType" value="in" class="h-4 w-4 text-indigo-600 border-gray-300 focus:ring-indigo-500" checked>
+                                        <span class="ml-2 text-gray-700">รับเข้า</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="radio" name="transactionType" value="out" class="h-4 w-4 text-indigo-600 border-gray-300 focus:ring-indigo-500">
+                                        <span class="ml-2 text-gray-700">เบิกออก</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="item-name-input" class="flex items-center justify-between text-sm font-medium text-gray-700">
+                                    <span>ชื่อรายการ <span class="text-red-500">*</span></span>
+                                    <span id="new-item-indicator" class="hidden text-xs font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">สร้างรายการใหม่</span>
+                                </label>
+                                <input type="text" id="item-name-input" list="items-datalist" autocomplete="off" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                <datalist id="items-datalist"></datalist>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="item-code-input" class="block text-sm font-medium text-gray-700">รหัส <span class="text-red-500">*</span></label>
+                                    <input type="text" id="item-code-input" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm bg-gray-100" readonly>
+                                </div>
+                                <div>
+                                    <label for="item-unit-input" class="block text-sm font-medium text-gray-700">หน่วย <span class="text-red-500">*</span></label>
+                                    <input type="text" id="item-unit-input" placeholder="เช่น ชิ้น, กก." class="mt-1 block w-full border-gray-300 rounded-md shadow-sm bg-gray-100" readonly>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="quantity" class="block text-sm font-medium text-gray-700">จำนวน <span class="text-red-500">*</span></label>
+                                <input type="number" id="quantity" min="1" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label for="machine" class="block text-sm font-medium text-gray-700">เครื่องจักร</label>
+                                <select id="machine" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="">-- ไม่ระบุ --</option>
+                                    <option value="เครื่องเป่าขวด">เครื่องเป่าขวด</option>
+                                    <option value="เครื่องบรรจุขวด">เครื่องบรรจุขวด</option>
+                                    <option value="เครื่องพันฉลาก">เครื่องพันฉลาก</option>
+                                    <option value="เครื่องแพ็ค">เครื่องแพ็ค</option>
+                                    <option value="เครื่องจัดเรียง">เครื่องจัดเรียง</option>
+                                </select>
+                            </div>
+                        </div>
+                        <!-- Column 2 -->
+                        <div class="space-y-4">
+                            <div>
+                                <label for="production-line" class="block text-sm font-medium text-gray-700">ไลน์ผลิต</label>
+                                <select id="production-line" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="">--เลือก--</option>
+                                    <option value="L1">L1</option>
+                                    <option value="L2">L2</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="recorder-name" class="block text-sm font-medium text-gray-700">ชื่อผู้ทำรายการ <span class="text-red-500">*</span></label>
+                                <input type="text" id="recorder-name" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label for="notes" class="block text-sm font-medium text-gray-700">หมายเหตุ</label>
+                                <textarea id="notes" rows="2" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">รูปภาพประกอบ</label>
+                                <div class="mt-1 flex items-stretch gap-2">
+                                    <label for="image-upload" class="flex-1 cursor-pointer flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                                        <i data-lucide="upload" class="w-4 h-4 mr-2"></i>
+                                        <span>เลือกไฟล์</span>
+                                    </label>
+                                    <input id="image-upload" name="image-upload" type="file" class="sr-only" accept="image/*">
+                                    <button type="button" id="take-photo-btn" class="flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gray-600 hover:bg-gray-700">
+                                        <i data-lucide="camera" class="w-4 h-4 mr-2"></i>
+                                        <span>ถ่ายรูป</span>
+                                    </button>
+                                </div>
+                                <img id="image-preview" src="#" alt="Image Preview" class="mt-2 rounded-md hidden max-h-24 w-auto"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-6">
+                        <button type="button" id="add-item-to-list-btn" class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 shadow-sm">
+                            <i data-lucide="plus"></i>
+                            เพิ่มรายการนี้
+                        </button>
+                    </div>
+                </form>
+                <div class="mt-6">
+                    <h4 class="text-md font-semibold text-gray-700 mb-2">รายการที่จะบันทึก (<span id="staged-item-count">0</span>)</h4>
+                    <div id="staged-items-container" class="max-h-40 overflow-y-auto bg-gray-50 rounded-lg p-2 border space-y-2">
+                        <p id="staged-items-placeholder" class="text-center text-gray-400 text-sm p-4">ยังไม่มีรายการที่เพิ่ม</p>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-8 flex justify-end gap-3 shrink-0">
+                <button type="button" class="modal-close-btn px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">ยกเลิก</button>
+                <button type="button" id="save-all-transactions-btn" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">บันทึกทั้งหมด</button>
+            </div>
+        </div>
+    </div>
+   
+    <!-- Item Master Modal (Admin) -->
+    <div id="item-modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+        <div class="modal-content bg-white rounded-xl shadow-2xl w-full max-w-md p-6 transform scale-95">
+            <h2 id="item-modal-title" class="text-xl font-bold mb-4">เพิ่ม/แก้ไขสินค้า</h2>
+            <form id="item-form">
+                <input type="hidden" id="item-id-edit">
+                <div class="space-y-4">
+                    <div>
+                        <label for="item-code-master" class="block text-sm font-medium text-gray-700">รหัสสินค้า</label>
+                        <input type="text" id="item-code-master" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                     <div>
+                        <label for="item-name-master" class="block text-sm font-medium text-gray-700">ชื่อสินค้า</label>
+                        <input type="text" id="item-name-master" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="item-unit-master" class="block text-sm font-medium text-gray-700">หน่วยนับ</label>
+                        <input type="text" id="item-unit-master" required placeholder="เช่น ชิ้น, กล่อง" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="item-type-master" class="block text-sm font-medium text-gray-700">ประเภท</label>
+                        <select id="item-type-master" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="part">อะไหล่ (Part)</option>
+                            <option value="tool">เครื่องมือ (Tool)</option>
+                        </select>
+                    </div>
+                    <div id="min-stock-wrapper">
+                        <label for="min-stock-level-master" class="block text-sm font-medium text-gray-700">ระดับสต็อกขั้นต่ำ</label>
+                        <input type="number" id="min-stock-level-master" min="0" value="0" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                     <div>
+                        <label class="flex items-center space-x-3">
+                            <input type="checkbox" id="item-is-active-master" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" checked>
+                            <span class="text-sm text-gray-900">ใช้งานสินค้านี้</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" class="modal-close-btn px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+   
+    <!-- Camera Modal -->
+    <div id="camera-modal" class="modal fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-[60] opacity-0 pointer-events-none">
+        <div class="modal-content bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 transform scale-95">
+            <h2 class="text-xl font-bold mb-4">ถ่ายรูป</h2>
+            <video id="camera-stream" class="w-full h-auto bg-gray-900 rounded" autoplay playsinline></video>
+            <canvas id="camera-canvas" class="hidden"></canvas>
+            <div class="mt-4 flex justify-center gap-4">
+                 <button type="button" id="capture-photo-btn" class="p-4 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 flex items-center justify-center shadow-lg">
+                     <i data-lucide="camera" class="w-8 h-8"></i>
+                 </button>
+            </div>
+             <button class="modal-close-btn absolute top-4 right-4 text-white text-3xl">&times;</button>
+        </div>
+    </div>
+
+    <!-- Image Viewer Modal -->
+    <div id="image-viewer-modal" class="modal fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-[60] opacity-0 pointer-events-none">
+        <div class="modal-content max-w-3xl max-h-[80vh] transform scale-95">
+             <img id="full-image" src="" alt="Full transaction image" class="object-contain w-full h-full rounded-lg">
+        </div>
+        <button class="modal-close-btn absolute top-4 right-4 text-white text-4xl">&times;</button>
+    </div>
+   
+    <!-- Confirmation Modal -->
+    <div id="confirmation-modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[70] opacity-0 pointer-events-none">
+        <div class="modal-content bg-white rounded-xl shadow-2xl w-full max-w-sm p-6 transform scale-95">
+            <div class="text-center">
+                <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-yellow-100">
+                    <i data-lucide="alert-triangle" class="h-6 w-6 text-yellow-600"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg leading-6 font-medium text-gray-900 mt-3">ยืนยันการกระทำ</h3>
+                <div class="mt-2">
+                    <p id="confirm-message" class="text-sm text-gray-500">คุณแน่ใจหรือไม่?</p>
+                </div>
+            </div>
+            <div class="mt-5 sm:mt-6 grid grid-cols-2 gap-3">
+                <button id="confirm-cancel-btn" type="button" class="inline-flex justify-center w-full rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50">ยกเลิก</button>
+                <button id="confirm-ok-btn" type="button" class="inline-flex justify-center w-full rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+   
+    <!-- Notification Toast -->
+    <div id="notification" class="fixed top-5 right-5 bg-green-500 text-white py-2 px-5 rounded-lg shadow-lg opacity-0 transform translate-y-[-20px] transition-all duration-300 z-[80]">
+        <p id="notification-message">ดำเนินการสำเร็จ!</p>
+    </div>
+
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, doc, setDoc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+
+// --- DO NOT EDIT: Firebase configuration will be provided by the environment ---
+const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." };
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+// --- Firebase Initialization ---
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+// --- Global State ---
+let itemsMaster = {};
+let transactions = [];
+let stagedTransactions = [];
+let currentUser = null;
+let userId = null;
+let isAdmin = false;
+let dailyTransactionsChart = null;
+let transactionTypeChart = null;
+let capturedImageFile = null;
+let cameraStream = null;
+let currentTransactionMode = 'default'; // 'default' or 'borrow'
+
+// --- DOM Elements ---
+const loader = document.getElementById('loader');
+const pageContents = document.querySelectorAll('.page-content');
+const sidebarLinks = document.querySelectorAll('.sidebar-item');
+const pageTitle = document.getElementById('page-title');
+const clockDisplay = document.getElementById('real-time-clock');
+
+// --- Modal Elements ---
+const transactionModal = document.getElementById('transaction-modal');
+const itemModal = document.getElementById('item-modal');
+const cameraModal = document.getElementById('camera-modal');
+const imageViewerModal = document.getElementById('image-viewer-modal');
+const confirmationModal = document.getElementById('confirmation-modal');
+const allModals = document.querySelectorAll('.modal');
+
+// --- Form Elements ---
+const transactionForm = document.getElementById('transaction-form');
+const itemForm = document.getElementById('item-form');
+const itemNameInput = document.getElementById('item-name-input');
+const itemCodeInput = document.getElementById('item-code-input');
+const itemUnitInput = document.getElementById('item-unit-input');
+
+// --- Filter/Search Elements ---
+const searchTransactionsInput = document.getElementById('search-transactions');
+const startDateFilter = document.getElementById('start-date-filter');
+const endDateFilter = document.getElementById('end-date-filter');
+const exportCsvBtn = document.getElementById('export-csv-btn');
+const searchInventoryInput = document.getElementById('search-inventory');
+const startDateFilterInv = document.getElementById('start-date-filter-inv');
+const endDateFilterInv = document.getElementById('end-date-filter-inv');
+const exportCsvInvBtn = document.getElementById('export-csv-inv-btn');
+
+
+// --- Initial Setup ---
+async function initializeAppWithAuth() {
+    try {
+        const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        if (initialToken) {
+            await signInWithCustomToken(auth, initialToken);
+        } else {
+            await signInAnonymously(auth);
+        }
+    } catch (error) {
+        console.error("Authentication failed, falling back to anonymous:", error);
+        await signInAnonymously(auth);
+    }
+}
+
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        currentUser = user;
+        userId = user.uid;
+        // Simple admin check: In a real app, use custom claims.
+        // For this demo, we'll treat anonymous users as "admin" to allow full functionality.
+        isAdmin = user.isAnonymous;
+
+        updateUIAccess();
+        setupFirestoreListeners();
+    } else {
+        currentUser = null;
+        userId = null;
+        isAdmin = false;
+        updateUIAccess();
+        // Optionally clear data or show a login screen
+    }
+});
+
+function updateUIAccess() {
+    const adminMenu = document.getElementById('admin-menu-items');
+    const adminInfoPanel = document.getElementById('admin-info-panel');
+    const userInfoPanel = document.getElementById('user-info-panel');
+
+    if (isAdmin) {
+        adminMenu.classList.remove('hidden');
+        adminInfoPanel.classList.remove('hidden');
+        userInfoPanel.classList.add('hidden');
+    } else {
+        adminMenu.classList.add('hidden');
+        adminInfoPanel.classList.add('hidden');
+        userInfoPanel.classList.remove('hidden');
+    }
+    initializeIcons();
+}
+
+function setupFirestoreListeners() {
+    const itemsMasterPath = `artifacts/${appId}/public/data/items_master`;
+    const transactionsPath = `artifacts/${appId}/public/data/transactions`;
+
+    const itemsCollection = collection(db, itemsMasterPath);
+    onSnapshot(itemsCollection, (snapshot) => {
+        const tempItems = {};
+        snapshot.forEach(doc => {
+            tempItems[doc.id] = { id: doc.id, ...doc.data() };
+        });
+        itemsMaster = tempItems;
+        populateItemDatalist();
+        renderAll();
+    });
+
+    const transCollection = collection(db, transactionsPath);
+    // NOTE: orderBy('timestamp') may require a composite index in Firestore for more complex queries.
+    // For this simple descending sort, Firestore often creates single-field indexes automatically.
+    const q = query(transCollection, orderBy("timestamp", "desc"));
+    onSnapshot(q, (snapshot) => {
+        transactions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderAll();
+    });
+}
+
+function populateItemDatalist() {
+    const datalist = document.getElementById('items-datalist');
+    datalist.innerHTML = '';
+    const activeItems = Object.values(itemsMaster).filter(item => item.isActive);
+    activeItems.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.itemName;
+        option.dataset.code = item.itemCode;
+        datalist.appendChild(option);
+    });
+}
+
+// --- Calculation Logic ---
+function calculateAllData() {
+    const inventory = {};
+    const withdrawalsByMachine = {};
+    const receiptsByMachine = {};
+    const borrowedItems = [];
+
+    Object.values(itemsMaster).forEach(item => {
+        if (item && item.itemCode) {
+            inventory[item.itemCode] = { ...item, quantity: 0 };
+        }
+    });
+
+    transactions.forEach(t => {
+        // Calculate total inventory
+        if (inventory[t.itemCode]) {
+            inventory[t.itemCode].quantity += t.quantity;
+        }
+
+        // Calculate total withdrawals per machine
+        if ((t.transactionType === 'out' || t.transactionType === 'borrow') && t.machine) {
+            if (!withdrawalsByMachine[t.machine]) withdrawalsByMachine[t.machine] = {};
+            if (!withdrawalsByMachine[t.machine][t.itemCode]) {
+                if (itemsMaster[t.itemCode]) withdrawalsByMachine[t.machine][t.itemCode] = { ...itemsMaster[t.itemCode], quantity: 0 };
+            }
+            if (withdrawalsByMachine[t.machine][t.itemCode]) {
+                withdrawalsByMachine[t.machine][t.itemCode].quantity += Math.abs(t.quantity);
+            }
+        }
+
+        // Calculate total receipts per machine
+        if (t.transactionType === 'in' && t.machine) {
+            if (!receiptsByMachine[t.machine]) receiptsByMachine[t.machine] = {};
+            if (!receiptsByMachine[t.machine][t.itemCode]) {
+                if (itemsMaster[t.itemCode]) receiptsByMachine[t.machine][t.itemCode] = { ...itemsMaster[t.itemCode], quantity: 0 };
+            }
+            if (receiptsByMachine[t.machine][t.itemCode]) {
+                receiptsByMachine[t.machine][t.itemCode].quantity += t.quantity;
+            }
+        }
+
+        // Calculate outstanding borrowed items
+        if (t.transactionType === 'borrow' && !t.isReturned) {
+            borrowedItems.push(t);
+        }
+    });
+
+    return { inventory, withdrawalsByMachine, receiptsByMachine, borrowedItems };
+}
+
+// --- Rendering Logic ---
+function renderAll() {
+    loader.style.display = 'none';
+    const { inventory, withdrawalsByMachine, receiptsByMachine, borrowedItems } = calculateAllData();
+
+    renderDashboard(inventory, borrowedItems);
+    filterAndRenderTransactions();
+    filterAndRenderInventory();
+    renderWithdrawalsByMachine(withdrawalsByMachine);
+    renderReceiptsByMachine(receiptsByMachine);
+    renderToolsTable(inventory);
+    renderBorrowedTable();
+    if (isAdmin) renderItemsMasterTable();
+    initializeIcons();
+}
+
+function renderDashboard(inventory, borrowedItems) {
+    // Stats
+    document.getElementById('stat-total-items').textContent = Object.values(itemsMaster).filter(i => i.type === 'part').length;
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('stat-today-transactions').textContent = transactions.filter(t => t.date === today).length;
+    document.getElementById('stat-borrowed-items').textContent = borrowedItems.length;
+    const lowStockItems = Object.values(inventory).filter(item => item.type === 'part' && item.minStockLevel > 0 && item.quantity < item.minStockLevel);
+    document.getElementById('stat-low-stock-items').textContent = lowStockItems.length;
+
+    // Low Stock Table
+    const lowStockTable = document.getElementById('low-stock-table');
+    lowStockTable.innerHTML = '';
+    if (lowStockItems.length > 0) {
+        lowStockItems.forEach(item => {
+            lowStockTable.innerHTML += `
+                <tr class="border-b hover:bg-red-50">
+                    <td class="p-3 font-medium">${item.itemCode}</td>
+                    <td class="p-3">${item.itemName}</td>
+                    <td class="p-3 text-center text-red-600 font-bold">${item.quantity}</td>
+                    <td class="p-3 text-center">${item.minStockLevel}</td>
+                </tr>
+            `;
+        });
+    } else {
+        lowStockTable.innerHTML = createEmptyStateRow(4, 'shield-check', 'ไม่มีรายการที่ต้องสั่งซื้อด่วน');
+    }
+
+    renderCharts();
+}
+
+function renderCharts() {
+    // Daily Transactions Chart (Line)
+    const dailyData = {};
+    for (let i = 29; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dateString = d.toISOString().slice(0, 10);
+        dailyData[dateString] = { in: 0, out: 0, borrow: 0 };
+    }
+    transactions.forEach(t => {
+        if (dailyData[t.date]) {
+            if (t.transactionType === 'in') dailyData[t.date].in++;
+            else if (t.transactionType === 'out') dailyData[t.date].out++;
+            else if (t.transactionType === 'borrow') dailyData[t.date].borrow++;
+        }
+    });
+
+    const dailyCtx = document.getElementById('daily-transactions-chart').getContext('2d');
+    if (dailyTransactionsChart) dailyTransactionsChart.destroy();
+    dailyTransactionsChart = new Chart(dailyCtx, {
+        type: 'line',
+        data: {
+            labels: Object.keys(dailyData).map(d => d.slice(5)), // Show MM-DD
+            datasets: [{
+                label: 'รับเข้า',
+                data: Object.values(dailyData).map(d => d.in),
+                borderColor: '#22c55e',
+                backgroundColor: '#22c55e20',
+                fill: true,
+                tension: 0.3
+            }, {
+                label: 'เบิกออก',
+                data: Object.values(dailyData).map(d => d.out),
+                borderColor: '#ef4444',
+                backgroundColor: '#ef444420',
+                fill: true,
+                tension: 0.3
+            }, {
+                label: 'ยืม',
+                data: Object.values(dailyData).map(d => d.borrow),
+                borderColor: '#f59e0b',
+                backgroundColor: '#f59e0b20',
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    // Transaction Type Chart (Doughnut)
+    const typeCounts = { in: 0, out: 0, borrow: 0 };
+    transactions.forEach(t => {
+        if (typeCounts[t.transactionType] !== undefined) typeCounts[t.transactionType]++;
+    });
+    const typeCtx = document.getElementById('transaction-type-chart').getContext('2d');
+    if (transactionTypeChart) transactionTypeChart.destroy();
+    transactionTypeChart = new Chart(typeCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['รับเข้า', 'เบิกออก', 'ยืม'],
+            datasets: [{
+                data: [typeCounts.in, typeCounts.out, typeCounts.borrow],
+                backgroundColor: ['#22c55e', '#ef4444', '#f59e0b'],
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+
+function getFilteredTransactions() {
+    const searchTerm = searchTransactionsInput.value.toLowerCase();
+    const startDate = startDateFilter.value;
+    const endDate = endDateFilter.value;
+
+    return transactions.filter(t => {
+        const searchCorpus = `${t.itemCode} ${t.itemName} ${t.recorderName || ''} ${t.machine || ''}`.toLowerCase();
+        const matchesSearch = searchTerm === '' || searchCorpus.includes(searchTerm);
+
+        const transactionDate = t.date;
+        const matchesStartDate = startDate === '' || transactionDate >= startDate;
+        const matchesEndDate = endDate === '' || transactionDate <= endDate;
+
+        return matchesSearch && matchesStartDate && matchesEndDate;
+    });
+}
+
+function filterAndRenderTransactions() {
+    const filteredData = getFilteredTransactions();
+    renderTransactionsTable(filteredData);
+}
+
+function renderTransactionsTable(dataToRender) {
+    const tableBody = document.getElementById('transactions-table');
+    tableBody.innerHTML = '';
+    if (dataToRender.length === 0) {
+        tableBody.innerHTML = createEmptyStateRow(8, 'file-search', 'ไม่พบข้อมูลธุรกรรมที่ตรงกัน');
+        return;
+    }
+    dataToRender.forEach(t => {
+        const typeClass = t.transactionType === 'in' ? 'bg-green-100 text-green-800' : (t.transactionType === 'out' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800');
+        const typeText = { in: 'รับเข้า', out: 'เบิกออก', borrow: 'ยืม' }[t.transactionType] || 'ไม่ระบุ';
+        tableBody.innerHTML += `
+            <tr class="border-b hover:bg-gray-50">
+                <td class="p-3">${t.date}</td>
+                <td class="p-3 font-medium">${t.itemCode}</td>
+                <td class="p-3">${t.itemName}</td>
+                <td class="p-3 text-center font-bold ${t.quantity > 0 ? 'text-green-600' : 'text-red-600'}">${Math.abs(t.quantity)}</td>
+                <td class="p-3 text-center"><span class="px-2 py-1 text-xs font-semibold rounded-full ${typeClass}">${typeText}</span></td>
+                <td class="p-3">${t.machine || '-'}</td>
+                <td class="p-3">${t.recorderName || '-'}</td>
+                <td class="p-3 text-center">${t.imageUrl ? `<button class="view-image-btn" data-url="${t.imageUrl}"><i data-lucide="image" class="text-indigo-500"></i></button>` : '-'}</td>
+            </tr>
+        `;
+    });
+    initializeIcons();
+}
+
+function renderInventoryTable(inventoryData) {
+    const tableBody = document.getElementById('inventory-table');
+    tableBody.innerHTML = '';
+    const partsToShow = inventoryData.filter(i => i.type === 'part');
+
+    if (partsToShow.length > 0) {
+        partsToShow.forEach(item => {
+            tableBody.innerHTML += `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="p-3 font-medium">${item.itemCode}</td>
+                    <td class="p-3">${item.itemName}</td>
+                    <td class="p-3">${item.unit}</td>
+                    <td class="p-3 text-center font-bold">${item.quantity}</td>
+                </tr>
+            `;
+        });
+    } else {
+        tableBody.innerHTML = createEmptyStateRow(4, 'package-x', 'ไม่พบข้อมูลคงเหลือที่ตรงกับเงื่อนไข');
+    }
+}
+
+function renderToolsTable(inventory) {
+    const tableBody = document.getElementById('tools-table');
+    tableBody.innerHTML = '';
+    const tools = Object.values(itemsMaster).filter(item => item.type === 'tool' && item.isActive);
+    if (tools.length > 0) {
+        tools.forEach(tool => {
+            const currentStock = inventory[tool.itemCode] ? inventory[tool.itemCode].quantity : 0;
+            tableBody.innerHTML += `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="p-3 font-mono">${tool.itemCode}</td>
+                    <td class="p-3">${tool.itemName}</td>
+                    <td class="p-3">${tool.unit}</td>
+                    <td class="p-3 text-center font-semibold">${currentStock}</td>
+                </tr>
+            `;
+        });
+    } else {
+        tableBody.innerHTML = createEmptyStateRow(4, 'wrench', 'ไม่มีข้อมูลเครื่องมือ');
+    }
+}
+
+function renderWithdrawalsByMachine(withdrawalsByMachine) {
+    const container = document.getElementById('withdrawals-by-machine-accordion');
+    container.innerHTML = '';
+
+    const ALL_MACHINES = ['เครื่องเป่าขวด', 'เครื่องบรรจุขวด', 'เครื่องพันฉลาก', 'เครื่องแพ็ค', 'เครื่องจัดเรียง'];
+
+    for (const machineName of ALL_MACHINES) {
+        const items = withdrawalsByMachine[machineName];
+        const accordionItem = document.createElement('div');
+        accordionItem.className = 'bg-white rounded-lg border border-gray-200';
+        const button = document.createElement('button');
+        button.className = 'w-full flex justify-between items-center p-4 text-left font-semibold text-gray-700 hover:bg-gray-50';
+        button.innerHTML = `<span class="flex items-center gap-3"><i data-lucide="settings-2" class="w-5 h-5 text-indigo-500"></i>${machineName}</span><i data-lucide="chevron-down" class="w-5 h-5 transition-transform duration-300"></i>`;
+        const content = document.createElement('div');
+        content.className = 'p-4 border-t border-gray-200 hidden';
+
+        if (items && Object.keys(items).length > 0) {
+            let tableHtml = `<table class="w-full text-sm"><thead class="bg-gray-50"><tr><th class="p-2 text-left">รหัสสินค้า</th><th class="p-2 text-left">ชื่อสินค้า</th><th class="p-2 text-center">ยอดเบิกสะสม</th><th class="p-2 text-left">หน่วย</th></tr></thead><tbody>`;
+            for (const itemCode in items) {
+                const item = items[itemCode];
+                tableHtml += `<tr class="border-b last:border-b-0"><td class="p-2 font-mono">${item.itemCode}</td><td class="p-2">${item.itemName}</td><td class="p-2 text-center font-semibold text-red-600">${item.quantity}</td><td class="p-2">${item.unit}</td></tr>`;
+            }
+            tableHtml += `</tbody></table>`;
+            content.innerHTML = tableHtml;
+        } else {
+            content.innerHTML = `<p class="text-gray-500 text-center text-sm py-2">ไม่มีรายการเบิกสำหรับเครื่องนี้</p>`;
+        }
+        button.addEventListener('click', () => {
+            content.classList.toggle('hidden');
+            button.querySelector('[data-lucide="chevron-down"]').classList.toggle('rotate-180');
+        });
+        accordionItem.appendChild(button);
+        accordionItem.appendChild(content);
+        container.appendChild(accordionItem);
+    }
+    initializeIcons();
+}
+
+function renderReceiptsByMachine(receiptsByMachine) {
+    const container = document.getElementById('receipts-by-machine-accordion');
+    if (!container) return;
+    container.innerHTML = '';
+    const ALL_MACHINES = ['เครื่องเป่าขวด', 'เครื่องบรรจุขวด', 'เครื่องพันฉลาก', 'เครื่องแพ็ค', 'เครื่องจัดเรียง'];
+
+    for (const machineName of ALL_MACHINES) {
+        const items = receiptsByMachine[machineName];
+        const accordionItem = document.createElement('div');
+        accordionItem.className = 'bg-white rounded-lg border border-gray-200';
+        const button = document.createElement('button');
+        button.className = 'w-full flex justify-between items-center p-4 text-left font-semibold text-gray-700 hover:bg-gray-50';
+        button.innerHTML = `<span class="flex items-center gap-3"><i data-lucide="package-plus" class="w-5 h-5 text-green-500"></i>${machineName}</span><i data-lucide="chevron-down" class="w-5 h-5 transition-transform duration-300"></i>`;
+        const content = document.createElement('div');
+        content.className = 'p-4 border-t border-gray-200 hidden';
+
+        if (items && Object.keys(items).length > 0) {
+            let tableHtml = `<table class="w-full text-sm"><thead class="bg-gray-50"><tr><th class="p-2 text-left">รหัสสินค้า</th><th class="p-2 text-left">ชื่อสินค้า</th><th class="p-2 text-center">ยอดรับเข้าสะสม</th><th class="p-2 text-left">หน่วย</th></tr></thead><tbody>`;
+            for (const itemCode in items) {
+                const item = items[itemCode];
+                tableHtml += `<tr class="border-b last:border-b-0"><td class="p-2 font-mono">${item.itemCode}</td><td class="p-2">${item.itemName}</td><td class="p-2 text-center font-semibold text-green-600">${item.quantity}</td><td class="p-2">${item.unit}</td></tr>`;
+            }
+            tableHtml += `</tbody></table>`;
+            content.innerHTML = tableHtml;
+        } else {
+            content.innerHTML = `<p class="text-gray-500 text-center text-sm py-2">ไม่มีรายการรับเข้าสำหรับเครื่องนี้</p>`;
+        }
+        button.addEventListener('click', () => {
+            content.classList.toggle('hidden');
+            button.querySelector('[data-lucide="chevron-down"]').classList.toggle('rotate-180');
+        });
+        accordionItem.appendChild(button);
+        accordionItem.appendChild(content);
+        container.appendChild(accordionItem);
+    }
+    initializeIcons();
+}
+
+function renderBorrowedTable() {
+    const tableBody = document.getElementById('borrowed-table');
+    const borrowedTransactions = transactions.filter(t => t.transactionType === 'borrow');
+    tableBody.innerHTML = '';
+    if (borrowedTransactions.length > 0) {
+        borrowedTransactions.forEach(item => {
+            tableBody.innerHTML += `
+                <tr class="border-b hover:bg-gray-50 ${item.isReturned ? 'bg-gray-100 text-gray-400' : ''}">
+                    <td class="p-3">${item.date}</td>
+                    <td class="p-3 font-medium">${item.itemCode}</td>
+                    <td class="p-3">${item.itemName}</td>
+                    <td class="p-3">${item.machine || '-'}</td>
+                    <td class="p-3">${item.recorderName}</td>
+                    <td class="p-3 text-center">${item.isReturned ? '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">คืนแล้ว</span>' : '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">ยืมอยู่</span>'}</td>
+                    <td class="p-3 text-center">${!item.isReturned ? `<button class="return-item-btn bg-blue-500 text-white px-3 py-1 text-sm rounded-md hover:bg-blue-600" data-id="${item.id}">คืน</button>` : '-'}</td>
+                </tr>
+            `;
+        });
+    } else {
+        tableBody.innerHTML = createEmptyStateRow(7, 'hand-coins', 'ไม่มีประวัติการยืม-คืน');
+    }
+    initializeIcons();
+}
+
+function renderItemsMasterTable() {
+    const tableBody = document.getElementById('items-master-table');
+    const items = Object.values(itemsMaster);
+    tableBody.innerHTML = '';
+    if (items.length > 0) {
+        items.forEach(item => {
+            tableBody.innerHTML += `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="p-3 font-medium">${item.itemCode}</td>
+                    <td class="p-3">${item.itemName}</td>
+                    <td class="p-3">${item.unit}</td>
+                    <td class="p-3">${item.type === 'part' ? 'อะไหล่' : 'เครื่องมือ'}</td>
+                    <td class="p-3 text-center">${item.minStockLevel || 0}</td>
+                    <td class="p-3 text-center">${item.isActive ? '<span class="text-green-500 font-bold">ใช้งาน</span>' : '<span class="text-gray-400">ไม่ใช้งาน</span>'}</td>
+                    <td class="p-3 text-center">
+                        <button class="edit-item-btn p-1 text-blue-500 hover:text-blue-700" data-id="${item.id}"><i data-lucide="file-pen-line" class="w-5 h-5"></i></button>
+                        <button class="delete-item-btn p-1 text-red-500 hover:text-red-700" data-id="${item.id}"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
+                    </td>
+                </tr>
+            `;
+        });
+    } else {
+        tableBody.innerHTML = createEmptyStateRow(7, 'archive', 'ไม่มีข้อมูลสินค้าหลัก');
+    }
+    initializeIcons();
+}
+
+// --- Event Handlers & Form Submissions ---
+
+// Refactored: No more form submit, using button clicks instead
+document.getElementById('add-item-to-list-btn').addEventListener('click', addItemToStagedList);
+document.getElementById('save-all-transactions-btn').addEventListener('click', () => {
+    if (stagedTransactions.length === 0) {
+        showNotification("ยังไม่มีรายการที่จะบันทึก", "error");
+        return;
+    }
+    showConfirmation("ยืนยันการบันทึก", `คุณต้องการบันทึกทั้งหมด ${stagedTransactions.length} รายการใช่หรือไม่?`, saveAllTransactions);
+});
+
+
+itemForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const itemCode = document.getElementById('item-code-master').value;
+
+    const itemData = {
+        itemCode: itemCode,
+        itemName: document.getElementById('item-name-master').value,
+        unit: document.getElementById('item-unit-master').value,
+        type: document.getElementById('item-type-master').value,
+        minStockLevel: parseInt(document.getElementById('min-stock-level-master').value) || 0,
+        isActive: document.getElementById('item-is-active-master').checked
+    };
+
+    try {
+        const itemsMasterPath = `artifacts/${appId}/public/data/items_master`;
+        const docRef = doc(db, itemsMasterPath, itemCode); // Use itemCode as Document ID
+        await setDoc(docRef, itemData, { merge: true });
+        showNotification("อัปเดตข้อมูลสินค้าสำเร็จ!");
+        closeModal(itemModal);
+    } catch (error) {
+        console.error("Error saving item: ", error);
+        showNotification("เกิดข้อผิดพลาดในการบันทึก", "error");
+    }
+});
+
+itemNameInput.addEventListener('input', (e) => {
+    const enteredName = e.target.value;
+    const datalistOptions = document.getElementById('items-datalist').options;
+    const newItemIndicator = document.getElementById('new-item-indicator');
+    let matchFound = false;
+
+    for (let i = 0; i < datalistOptions.length; i++) {
+        if (datalistOptions[i].value === enteredName) {
+            const itemCode = datalistOptions[i].dataset.code;
+            const item = itemsMaster[itemCode];
+            if (item) {
+                itemCodeInput.value = item.itemCode;
+                itemUnitInput.value = item.unit;
+                itemCodeInput.readOnly = true;
+                itemUnitInput.readOnly = true;
+                itemCodeInput.classList.add('bg-gray-100');
+                itemUnitInput.classList.add('bg-gray-100');
+                matchFound = true;
+                newItemIndicator.classList.add('hidden');
+            }
+            break;
+        }
+    }
+
+    if (!matchFound) {
+        itemCodeInput.value = '';
+        itemUnitInput.value = '';
+        itemCodeInput.readOnly = false;
+        itemUnitInput.readOnly = false;
+        itemCodeInput.classList.remove('bg-gray-100');
+        itemUnitInput.classList.remove('bg-gray-100');
+        itemCodeInput.placeholder = "กำหนดรหัสใหม่";
+        itemUnitInput.placeholder = "เช่น ชิ้น, กก.";
+        if (enteredName.trim() !== '') {
+            newItemIndicator.classList.remove('hidden');
+        } else {
+            newItemIndicator.classList.add('hidden');
+        }
+    }
+});
+
+// --- Navigation ---
+sidebarLinks.forEach(link => {
+    link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const page = link.dataset.page;
+
+        sidebarLinks.forEach(l => l.classList.remove('active'));
+        link.classList.add('active');
+
+        pageContents.forEach(p => p.classList.add('hidden'));
+        document.getElementById(`page-${page}`).classList.remove('hidden');
+
+        pageTitle.textContent = link.textContent.trim();
+    });
+});
+
+// --- Modal Control ---
+function stopCamera() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+}
+
+function openModal(modal) {
+    modal.classList.remove('opacity-0', 'pointer-events-none');
+    modal.querySelector('.modal-content').classList.remove('scale-95');
+    initializeIcons();
+}
+
+function closeModal(modal) {
+    modal.classList.add('opacity-0', 'pointer-events-none');
+    modal.querySelector('.modal-content').classList.add('scale-95');
+    if (modal.id === 'camera-modal') {
+        stopCamera();
+    }
+    if (modal.id === 'transaction-modal') {
+        stagedTransactions = []; // Clear the list on close
+        renderStagedItems();
+    }
+}
+
+allModals.forEach(modal => {
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeModal(modal);
+        }
+    });
+    modal.querySelectorAll('.modal-close-btn').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(modal));
+    });
+});
+
+function resetAndPrepareModal(isFullReset = true) {
+    if (isFullReset) {
+        transactionForm.reset();
+        document.getElementById('recorder-name').value = '';
+        document.getElementById('machine').value = '';
+        document.getElementById('production-line').value = '';
+        document.getElementById('notes').value = '';
+    }
+    // Reset only item-specific fields for multi-add
+    itemNameInput.value = '';
+    document.getElementById('quantity').value = '';
+    itemCodeInput.value = '';
+    itemUnitInput.value = '';
+    capturedImageFile = null;
+    document.getElementById('image-upload').value = '';
+    document.getElementById('image-preview').classList.add('hidden');
+    document.getElementById('new-item-indicator').classList.add('hidden');
+
+    itemCodeInput.readOnly = true;
+    itemUnitInput.readOnly = true;
+    itemCodeInput.classList.add('bg-gray-100');
+    itemUnitInput.classList.add('bg-gray-100');
+    itemCodeInput.placeholder = "";
+    itemUnitInput.placeholder = "เช่น ชิ้น, กก.";
+    itemNameInput.focus();
+}
+
+// Add Transaction Button Handler
+document.getElementById('add-transaction-btn').addEventListener('click', () => {
+    currentTransactionMode = 'default';
+    resetAndPrepareModal(true);
+    document.getElementById('transaction-modal-title').textContent = 'เพิ่มรายการธุรกรรม';
+    document.getElementById('transaction-type-selector').classList.remove('hidden');
+    populateItemDatalist();
+    openModal(transactionModal);
+});
+
+// Borrow Tool Button Handler
+document.getElementById('borrow-tool-btn').addEventListener('click', () => {
+    currentTransactionMode = 'borrow';
+    resetAndPrepareModal(true);
+    document.getElementById('transaction-modal-title').textContent = 'บันทึกการยืมเครื่องมือ';
+    document.getElementById('transaction-type-selector').classList.add('hidden');
+
+    const datalist = document.getElementById('items-datalist');
+    datalist.innerHTML = '';
+    Object.values(itemsMaster).filter(item => item.isActive && item.type === 'tool').forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.itemName;
+        option.dataset.code = item.itemCode;
+        datalist.appendChild(option);
+    });
+
+    openModal(transactionModal);
+});
+
+// Add Item Button Handler (Admin)
+document.getElementById('add-item-btn').addEventListener('click', () => {
+    itemForm.reset();
+    document.getElementById('item-id-edit').value = '';
+    document.getElementById('item-code-master').disabled = false;
+    document.getElementById('item-modal-title').textContent = 'เพิ่มสินค้าใหม่';
+    document.getElementById('min-stock-level-master').value = 0;
+    document.getElementById('item-is-active-master').checked = true;
+    openModal(itemModal);
+});
+
+// --- Camera Functionality ---
+document.getElementById('take-photo-btn').addEventListener('click', async () => {
+    openModal(cameraModal);
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = document.getElementById('camera-stream');
+        video.srcObject = cameraStream;
+    } catch (err) {
+        console.error("Camera access error:", err);
+        showNotification("ไม่สามารถเข้าถึงกล้องได้", "error");
+        closeModal(cameraModal);
+    }
+});
+
+document.getElementById('capture-photo-btn').addEventListener('click', () => {
+    const video = document.getElementById('camera-stream');
+    const canvas = document.getElementById('camera-canvas');
+    const preview = document.getElementById('image-preview');
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(blob => {
+        capturedImageFile = new File([blob], "capture.jpg", { type: "image/jpeg" });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            preview.src = reader.result;
+            preview.classList.remove('hidden');
+        }
+        reader.readAsDataURL(capturedImageFile);
+    }, 'image/jpeg');
+
+    closeModal(cameraModal);
+});
+
+// --- Dynamic Event Listeners for Tables & Filters ---
+document.body.addEventListener('click', async (e) => {
+    // View Image
+    const viewBtn = e.target.closest('.view-image-btn');
+    if (viewBtn) {
+        document.getElementById('full-image').src = viewBtn.dataset.url;
+        openModal(imageViewerModal);
+    }
+
+    // Return Item
+    const returnBtn = e.target.closest('.return-item-btn');
+    if (returnBtn) {
+        const transactionId = returnBtn.dataset.id;
+        const borrowedItem = transactions.find(t => t.id === transactionId);
+        showConfirmation("ยืนยันการคืน", "คุณต้องการบันทึกการคืนเครื่องมือนี้ใช่หรือไม่?", async () => {
+            try {
+                // Mark original transaction as returned
+                const docRef = doc(db, `artifacts/${appId}/public/data/transactions`, transactionId);
+                await updateDoc(docRef, { isReturned: true });
+
+                // Create a new 'in' transaction to increase stock
+                const returnTransactionData = {
+                    itemCode: borrowedItem.itemCode,
+                    itemName: borrowedItem.itemName,
+                    quantity: 1, // Always return 1
+                    recorderName: borrowedItem.recorderName, // Use original borrower's name
+                    date: new Date().toISOString().slice(0, 10),
+                    machine: borrowedItem.machine,
+                    productionLine: borrowedItem.productionLine,
+                    notes: `บันทึกการคืนเครื่องมือ ID: ${transactionId}`,
+                    transactionType: 'in',
+                    timestamp: serverTimestamp(),
+                };
+                await addDoc(collection(db, `artifacts/${appId}/public/data/transactions`), returnTransactionData);
+
+                showNotification("บันทึกการคืนสำเร็จ!");
+            } catch (error) {
+                console.error("Error returning tool:", error);
+                showNotification("เกิดข้อผิดพลาดในการบันทึกการคืน", "error");
+            }
+        });
+    }
+
+    // Edit Item (Admin)
+    const editBtn = e.target.closest('.edit-item-btn');
+    if (editBtn && isAdmin) {
+        const itemId = editBtn.dataset.id;
+        const itemData = itemsMaster[itemId];
+
+        document.getElementById('item-modal-title').textContent = 'แก้ไขข้อมูลสินค้า';
+        document.getElementById('item-id-edit').value = itemId;
+        document.getElementById('item-code-master').value = itemData.itemCode;
+        document.getElementById('item-code-master').disabled = true; // Cannot edit item code
+        document.getElementById('item-name-master').value = itemData.itemName;
+        document.getElementById('item-unit-master').value = itemData.unit;
+        document.getElementById('item-type-master').value = itemData.type;
+        document.getElementById('min-stock-level-master').value = itemData.minStockLevel || 0;
+        document.getElementById('item-is-active-master').checked = itemData.isActive;
+
+        openModal(itemModal);
+    }
+
+    // Delete Item (Admin) - In this app, we'll deactivate it instead of deleting
+    const deleteBtn = e.target.closest('.delete-item-btn');
+    if (deleteBtn && isAdmin) {
+        const itemId = deleteBtn.dataset.id;
+        showConfirmation("ยืนยันการซ่อนสินค้า", "การซ่อนจะทำให้สินค้านี้ไม่ปรากฏในรายการเลือก แต่ข้อมูลประวัติยังคงอยู่", async () => {
+            const docRef = doc(db, `artifacts/${appId}/public/data/items_master`, itemId);
+            await updateDoc(docRef, { isActive: false });
+            showNotification("ซ่อนสินค้าเรียบร้อยแล้ว");
+        });
+    }
+
+    // Remove item from staged list
+    const removeStagedBtn = e.target.closest('.remove-staged-item-btn');
+    if (removeStagedBtn) {
+        const index = parseInt(removeStagedBtn.dataset.index, 10);
+        stagedTransactions.splice(index, 1);
+        renderStagedItems();
+    }
+});
+
+searchTransactionsInput.addEventListener('input', filterAndRenderTransactions);
+startDateFilter.addEventListener('change', filterAndRenderTransactions);
+endDateFilter.addEventListener('change', filterAndRenderTransactions);
+exportCsvBtn.addEventListener('click', exportToCSV);
+
+// Listeners for Inventory Page
+searchInventoryInput.addEventListener('input', filterAndRenderInventory);
+startDateFilterInv.addEventListener('change', filterAndRenderInventory);
+endDateFilterInv.addEventListener('change', filterAndRenderInventory);
+exportCsvInvBtn.addEventListener('click', exportInventoryToCSV);
+
+// Item type change handler to show/hide min stock level
+document.getElementById('item-type-master').addEventListener('change', (e) => {
+    document.getElementById('min-stock-wrapper').style.display = e.target.value === 'part' ? 'block' : 'none';
+});
+
+// Image Preview Handler
+document.getElementById('image-upload').addEventListener('change', function (event) {
+    const preview = document.getElementById('image-preview');
+    const file = event.target.files[0];
+    if (!file) {
+        preview.classList.add('hidden');
+        capturedImageFile = null;
+        return;
+    };
+
+    capturedImageFile = file;
+    const reader = new FileReader();
+
+    reader.onloadend = function () {
+        preview.src = reader.result;
+        preview.classList.remove('hidden');
+    }
+    reader.readAsDataURL(capturedImageFile);
+});
+
+// --- UI Utilities ---
+function createEmptyStateRow(colspan, icon, text) {
+    return `
+        <tr>
+            <td colspan="${colspan}" class="text-center p-8 text-gray-500">
+                <div class="flex flex-col items-center gap-3">
+                    <i data-lucide="${icon}" class="w-12 h-12 text-gray-300"></i>
+                    <span class="text-sm">${text}</span>
+                </div>
+            </td>
+        </tr>
+    `;
+}
+
+function updateClock() {
+    if (!clockDisplay) return;
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+    const formattedTime = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    clockDisplay.textContent = `${formattedDate} | ${formattedTime}`;
+}
+
+// --- Inventory Filtering and Export ---
+function getFilteredInventoryData() {
+    const { inventory } = calculateAllData(); // Always get the most current balance
+    const searchTerm = searchInventoryInput.value.toLowerCase();
+    const startDate = startDateFilterInv.value;
+    const endDate = endDateFilterInv.value;
+
+    let itemCodesWithMovement = new Set();
+    const isDateFilterActive = startDate || endDate;
+
+    if (isDateFilterActive) {
+        transactions.forEach(t => {
+            const transactionDate = t.date;
+            const matchesStartDate = !startDate || transactionDate >= startDate;
+            const matchesEndDate = !endDate || transactionDate <= endDate;
+            if (matchesStartDate && matchesEndDate) {
+                itemCodesWithMovement.add(t.itemCode);
+            }
+        });
+    }
+
+    return Object.values(inventory).filter(item => {
+        if (isDateFilterActive && !itemCodesWithMovement.has(item.itemCode)) {
+            return false;
+        }
+        const searchCorpus = `${item.itemCode} ${item.itemName}`.toLowerCase();
+        if (searchTerm && !searchCorpus.includes(searchTerm)) {
+            return false;
+        }
+        return true;
+    });
+}
+
+function filterAndRenderInventory() {
+    const filteredData = getFilteredInventoryData();
+    renderInventoryTable(filteredData);
+}
+
+function exportInventoryToCSV() {
+    const dataToExport = getFilteredInventoryData().filter(i => i.type === 'part');
+
+    if (dataToExport.length === 0) {
+        showNotification("ไม่มีข้อมูลสำหรับส่งออกตามเงื่อนไขที่เลือก", "error");
+        return;
+    }
+
+    const headers = ["รหัสสินค้า", "ชื่อสินค้า", "หน่วย", "ยอดคงเหลือ"];
+    let csvContent = "\uFEFF";
+    csvContent += headers.join(",") + "\r\n";
+
+    dataToExport.forEach(item => {
+        const sanitize = (str) => `"${(str || '').toString().replace(/"/g, '""')}"`;
+        const row = [
+            item.itemCode,
+            sanitize(item.itemName),
+            sanitize(item.unit),
+            item.quantity
+        ].join(",");
+        csvContent += row + "\r\n";
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `ยอดคงเหลืออะไหล่_${new Date().toLocaleDateString('th-TH')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+function exportToCSV() {
+    const dataToExport = getFilteredTransactions();
+
+    if (dataToExport.length === 0) {
+        showNotification("ไม่มีข้อมูลสำหรับส่งออกตามตัวกรองที่เลือก", "error");
+        return;
+    }
+
+    const headers = ["วันที่", "รหัสสินค้า", "ชื่อสินค้า", "จำนวน", "ประเภท", "เครื่องจักร", "ผู้บันทึก", "หมายเหตุ", "URL รูปภาพ"];
+    let csvContent = "\uFEFF";
+    csvContent += headers.join(",") + "\r\n";
+
+    dataToExport.forEach(t => {
+        const typeText = { in: 'รับเข้า', out: 'เบิกออก', borrow: 'ยืม' }[t.transactionType] || 'ไม่ระบุ';
+        const sanitize = (str) => `"${(str || '').toString().replace(/"/g, '""')}"`;
+        const row = [
+            t.date,
+            t.itemCode,
+            sanitize(t.itemName),
+            t.quantity,
+            typeText,
+            sanitize(t.machine),
+            sanitize(t.recorderName),
+            sanitize(t.notes),
+            t.imageUrl
+        ].join(",");
+        csvContent += row + "\r\n";
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `ประวัติรายการ_${new Date().toLocaleDateString('th-TH')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+function showNotification(message, type = 'success') {
+    const notification = document.getElementById('notification');
+    const notificationMessage = document.getElementById('notification-message');
+
+    notificationMessage.textContent = message;
+    notification.className = 'fixed top-5 right-5 text-white py-2 px-5 rounded-lg shadow-lg opacity-0 transform translate-y-[-20px] transition-all duration-300 z-[80]'; // Reset classes
+    if (type === 'error') {
+        notification.classList.add('bg-red-500');
+    } else {
+        notification.classList.add('bg-green-500');
+    }
+
+    notification.classList.remove('opacity-0', 'translate-y-[-20px]');
+    notification.classList.add('opacity-100', 'translate-y-0');
+
+    setTimeout(() => {
+        notification.classList.add('opacity-0', 'translate-y-[-20px]');
+    }, 3000);
+}
+
+function showConfirmation(title, message, onConfirm) {
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-message').textContent = message;
+
+    const okBtn = document.getElementById('confirm-ok-btn');
+    const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+    const newOkBtn = okBtn.cloneNode(true); // To remove old event listeners
+    okBtn.parentNode.replaceChild(newOkBtn, okBtn);
+
+    newOkBtn.addEventListener('click', () => {
+        onConfirm();
+        closeModal(confirmationModal);
+    });
+
+    cancelBtn.addEventListener('click', () => {
+        closeModal(confirmationModal);
+    }, { once: true });
+
+    openModal(confirmationModal);
+}
+
+// --- NEW Functions for Multi-Item Transactions ---
+
+function renderStagedItems() {
+    const container = document.getElementById('staged-items-container');
+    const placeholder = document.getElementById('staged-items-placeholder');
+    const countEl = document.getElementById('staged-item-count');
+
+    countEl.textContent = stagedTransactions.length;
+    container.innerHTML = ''; // Clear current list
+
+    if (stagedTransactions.length === 0) {
+        container.appendChild(placeholder);
+        placeholder.classList.remove('hidden');
+    } else {
+        placeholder.classList.add('hidden');
+        stagedTransactions.forEach((item, index) => {
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'flex items-center justify-between bg-white p-2 rounded-md border';
+            itemDiv.innerHTML = `
+                <div class="flex-grow flex items-center gap-3">
+                    ${item.imageFile ? `<img src="${URL.createObjectURL(item.imageFile)}" alt="Preview" class="staged-item-preview">` : ''}
+                    <div>
+                        <p class="font-semibold text-sm">${item.itemName}</p>
+                        <p class="text-xs text-gray-500">จำนวน: <span class="font-medium text-black">${Math.abs(item.quantity)}</span> ${item.unit}</p>
+                    </div>
+                </div>
+                <button type="button" class="remove-staged-item-btn p-1 text-red-500 hover:bg-red-100 rounded-full" data-index="${index}">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            `;
+            container.appendChild(itemDiv);
+        });
+        initializeIcons();
+    }
+}
+
+async function addItemToStagedList() {
+    const itemName = itemNameInput.value.trim();
+    const itemCode = itemCodeInput.value.trim();
+    const itemUnit = itemUnitInput.value.trim();
+    const quantity = parseInt(document.getElementById('quantity').value);
+    const isNewItem = itemCodeInput.readOnly === false;
+
+    // --- Validation ---
+    if (!itemName || (!itemCode && isNewItem)) {
+        showNotification("กรุณาเลือกหรือกรอกชื่อ/รหัสสินค้า", "error");
+        return;
+    }
+    if (!quantity || quantity <= 0) {
+        showNotification("กรุณากรอกจำนวนให้ถูกต้อง", "error");
+        return;
+    }
+    if (!document.getElementById('recorder-name').value.trim()) {
+        showNotification("กรุณากรอกชื่อผู้ทำรายการ", "error");
+        return;
+    }
+    if (isNewItem && (!itemCode || !itemUnit)) {
+        showNotification("กรุณากรอกรหัสและหน่วยสำหรับสินค้าใหม่", "error");
+        return;
+    }
+    if (isNewItem && itemsMaster[itemCode]) {
+        showNotification(`รหัสสินค้า "${itemCode}" มีอยู่แล้ว.`, "error");
+        return;
+    }
+
+    // --- Staging Logic ---
+    const itemData = {
+        itemName,
+        itemCode,
+        itemUnit: isNewItem ? itemUnit : (itemsMaster[itemCode] ? itemsMaster[itemCode].unit : itemUnit),
+        quantity,
+        recorderName: document.getElementById('recorder-name').value,
+        machine: document.getElementById('machine').value,
+        productionLine: document.getElementById('production-line').value,
+        notes: document.getElementById('notes').value,
+        isNewItem: isNewItem,
+        imageFile: capturedImageFile,
+    };
+
+    stagedTransactions.push(itemData);
+    renderStagedItems();
+    showNotification(`เพิ่ม ${itemName} ลงในรายการแล้ว!`, 'success');
+    resetAndPrepareModal(false); // Reset only item-specific fields
+}
+
+
+async function saveAllTransactions() {
+    const saveBtn = document.getElementById('save-all-transactions-btn');
+    const originalBtnContent = saveBtn.innerHTML;
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<div class="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-white"></div>';
+
+    const savePromises = stagedTransactions.map(async (item) => {
+        // Create new item in master list if needed
+        if (item.isNewItem) {
+            const newItemData = {
+                itemCode: item.itemCode,
+                itemName: item.itemName,
+                unit: item.itemUnit,
+                type: currentTransactionMode === 'borrow' ? 'tool' : 'part',
+                minStockLevel: 0,
+                isActive: true
+            };
+            const itemDocRef = doc(db, `artifacts/${appId}/public/data/items_master`, item.itemCode);
+            await setDoc(itemDocRef, newItemData);
+        }
+
+        // Upload image if it exists
+        let imageUrl = '';
+        if (item.imageFile) {
+            const imageRefPath = `artifacts/${appId}/images/${Date.now()}-${item.imageFile.name}`;
+            const storageRef = ref(storage, imageRefPath);
+            const snapshot = await uploadBytes(storageRef, item.imageFile);
+            imageUrl = await getDownloadURL(snapshot.ref);
+        }
+
+        // Prepare transaction data
+        let transactionType = (currentTransactionMode === 'borrow') ? 'borrow' : document.querySelector('input[name="transactionType"]:checked').value;
+        const finalQuantity = transactionType === 'in' ? Math.abs(item.quantity) : -Math.abs(item.quantity);
+
+        const transactionData = {
+            itemCode: item.itemCode,
+            itemName: item.itemName,
+            quantity: finalQuantity,
+            recorderName: item.recorderName,
+            date: new Date().toISOString().slice(0, 10),
+            machine: item.machine,
+            productionLine: item.productionLine,
+            notes: item.notes,
+            imageUrl: imageUrl,
+            timestamp: serverTimestamp(),
+            transactionType: transactionType,
+            isReturned: transactionType === 'borrow' ? false : null,
+        };
+
+        // Return the promise to add the document
+        return addDoc(collection(db, `artifacts/${appId}/public/data/transactions`), transactionData);
+    });
+
+    try {
+        await Promise.all(savePromises);
+        showNotification(`บันทึกสำเร็จ ${stagedTransactions.length} รายการ!`);
+        closeModal(transactionModal);
+    } catch (error) {
+        console.error("Error saving multiple transactions: ", error);
+        showNotification(`เกิดข้อผิดพลาด: ${error.message}`, "error");
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = originalBtnContent;
+    }
+}
+
+// --- Start the App ---
+document.addEventListener('DOMContentLoaded', () => {
+    initializeAppWithAuth();
+    document.querySelector('.sidebar-item[data-page="dashboard"]').click();
+    setInterval(updateClock, 1000);
+    updateClock();
+});
+    </script>
+</body>
+</html>
